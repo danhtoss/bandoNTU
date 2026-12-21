@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NTU Campus GIS — Tra cứu &amp; Tìm đường Trường Đại học Nha Trang</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --color-primary: #0F766E;
+      --color-primary-hover: #115E59;
+      --color-primary-soft: #F0FDFA;
+      --color-primary-ring: rgba(15, 118, 110, 0.18);
+      --color-secondary: #0F172A;
+      --color-accent: #EA580C;
+      --color-route-shortest: #2563EB;
+      --color-route-comfort: #0D9488;
+      --color-bg: #F8FAFC;
+      --color-card: #FFFFFF;
+      --color-muted: #F1F5F9;
+      --color-border: #E2E8F0;
+      --color-border-strong: #CBD5E1;
+      --color-text: #0F172A;
+      --color-text-muted: #475569;
+      --color-danger: #DC2626;
+      --color-danger-soft: #FEF2F2;
+      --color-success: #059669;
+      --color-success-soft: #ECFDF5;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.10);
+      --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --font-sans: 'Fira Sans', 'Segoe UI', Roboto, Arial, sans-serif;
+      --font-mono: 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body, html {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--color-text);
+      background: var(--color-bg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    /* Skip link for keyboard accessibility */
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px;
+      background: var(--color-primary); color: #fff;
+      padding: 8px 14px; border-radius: 8px; font-weight: 600; z-index: 9999;
+    }
+    .skip-link:focus { left: 12px; }
+
+    /* Top Navbar */
+    .navbar {
+      min-height: 62px;
+      background: linear-gradient(135deg, #0F172A 0%, #134E4A 100%);
+      color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 20px; gap: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
+      z-index: 3000; position: relative;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-logo {
+      width: 38px; height: 38px; flex-shrink: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #14B8A6 0%, #0F766E 100%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    .brand-title { font-size: 15.5px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11.5px; color: #CBD5E1; line-height: 1.3; }
+
+    /* Search Bar */
+    .search-wrap { position: relative; width: 350px; max-width: 38vw; flex-shrink: 1; }
+    .search-input {
+      width: 100%; height: 38px;
+      padding: 0 48px 0 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff; font-size: 13px;
+      transition: background 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    }
+    .search-input::placeholder { color: #CBD5E1; }
+    .search-input:focus {
+      background: #fff; color: var(--color-text);
+      border-color: #fff;
+      box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.35);
+      outline: none;
+    }
+    .search-input:focus + .search-kbd { opacity: 0; }
+    .search-icon {
+      position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+      color: #CBD5E1; pointer-events: none; display: flex; align-items: center;
+      transition: color 180ms ease;
+    }
+    .search-wrap:focus-within .search-icon { color: var(--color-primary); }
+    .search-kbd {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+      color: #E2E8F0; background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 1px 6px; border-radius: 5px; pointer-events: none;
+      transition: opacity 150ms ease;
+    }
+
+    .search-dropdown {
+      position: absolute; top: 44px; left: 0; right: 0;
+      background: var(--color-card); color: var(--color-text);
+      border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+      border: 1px solid var(--color-border);
+      max-height: 380px; overflow-y: auto;
+      display: none; z-index: 3500;
+    }
+    .search-group-hdr {
+      padding: 7px 12px; font-size: 10.5px; font-weight: 700;
+      color: var(--color-text-muted); background: var(--color-bg);
+      text-transform: uppercase; letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--color-border);
+      position: sticky; top: 0;
+    }
+    .search-item {
+      padding: 9px 12px; cursor: pointer;
+      border-bottom: 1px solid var(--color-muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 13px; transition: background 150ms ease;
+    }
+    .search-item:hover, .search-item:focus-visible { background: var(--color-primary-soft); }
+    .search-item small { color: var(--color-text-muted); font-size: 11.5px; display: block; margin-top: 1px; }
+    .search-item-icon { color: var(--color-primary); flex-shrink: 0; display: flex; align-items: center; }
+
+    .stats-pill {
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 6px 12px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 11.5px; color: #F1F5F9;
+      white-space: nowrap;
+    }
+    .stats-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #2DD4BF; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25);
+      flex-shrink: 0;
+    }
+
+    /* Main Workspace Layout */
+    .main-wrap {
+      display: flex; flex: 1; min-height: 0; width: 100%;
+    }
+
+    .sidebar {
+      width: 404px; min-width: 340px; max-width: 430px;
+      background: var(--color-card);
+      border-right: 1px solid var(--color-border);
+      display: flex; flex-direction: column; height: 100%;
+      z-index: 500; box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Segmented Tabs */
+    .tabs-bar {
+      padding: 10px 14px 8px;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-card);
+    }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--color-muted); padding: 4px; border-radius: var(--radius-md);
+    }
+    .tab-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 8px; border: none; background: transparent;
+      font-size: 12.5px; font-weight: 600; color: var(--color-text-muted);
+      cursor: pointer; border-radius: 7px;
+      transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--color-text); }
+    .tab-btn.active {
+      color: var(--color-primary); background: var(--color-card);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-pane {
+      flex: 1; overflow-y: auto; padding: 14px 16px 20px; display: none;
+    }
+    .tab-pane.active { display: block; }
+
+    /* Custom subtle scrollbar */
+    .tab-pane::-webkit-scrollbar, .steps-list::-webkit-scrollbar, .search-dropdown::-webkit-scrollbar {
+      width: 6px;
+    }
+    .tab-pane::-webkit-scrollbar-thumb, .steps-list::-webkit-scrollbar-thumb, .search-dropdown::-webkit-scrollbar-thumb {
+      background: #CBD5E1; border-radius: 99px;
+    }
+
+    /* Form Controls */
+    .section-label {
+      display: block; font-size: 11px; font-weight: 700;
+      color: var(--color-text-muted);
+      margin-bottom: 7px; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+
+    /* A -> B Connector Card */
+    .route-box {
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .route-rail {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: space-between; height: 74px; padding: 4px 0; flex-shrink: 0;
+    }
+    .rail-dot-start {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #16A34A; border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px #16A34A;
+    }
+    .rail-line {
+      width: 2px; flex: 1; margin: 4px 0;
+      background: repeating-linear-gradient(to bottom, #94A3B8 0 4px, transparent 4px 8px);
+    }
+    .rail-dot-end {
+      width: 11px; height: 11px; border-radius: 3px;
+      background: #DC2626; border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px #DC2626;
+    }
+    .route-inputs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+    .select-group label {
+      display: block; font-size: 10.5px; font-weight: 600;
+      color: var(--color-text-muted); margin-bottom: 2px;
+    }
+    select {
+      width: 100%; height: 36px; padding: 0 10px;
+      border-radius: 8px; font-size: 12.5px; font-weight: 500;
+      border: 1px solid var(--color-border-strong);
+      background: var(--color-card); color: var(--color-text);
+      outline: none; cursor: pointer;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    select:focus {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px var(--color-primary-ring);
+    }
+
+    .btn-swap {
+      width: 34px; height: 34px; flex-shrink: 0;
+      border-radius: 50%; border: 1px solid var(--color-border-strong);
+      background: var(--color-card); color: var(--color-text-muted);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: var(--shadow-sm);
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 180ms ease;
+    }
+    .btn-swap:hover {
+      background: var(--color-primary-soft); color: var(--color-primary);
+      border-color: var(--color-primary); transform: rotate(180deg);
+    }
+
+    /* Mode Selector Cards */
+    .mode-group {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    }
+    .mode-pill {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 8px; border-radius: 9px;
+      border: 1px solid var(--color-border-strong);
+      font-size: 12.5px; font-weight: 600;
+      cursor: pointer; background: var(--color-card); color: var(--color-text-muted);
+      transition: all 160ms ease;
+    }
+    .mode-pill:hover { border-color: var(--color-primary); color: var(--color-text); }
+    .mode-pill.active {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+      box-shadow: inset 0 0 0 1px var(--color-primary);
+    }
+
+    .btn-primary {
+      width: 100%; height: 40px; border-radius: 9px; border: none;
+      background: var(--color-primary); color: #fff;
+      font-size: 13.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.28);
+      transition: background 160ms ease, transform 100ms ease, box-shadow 160ms ease;
+    }
+    .btn-primary:hover {
+      background: var(--color-primary-hover);
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.34);
+    }
+    .btn-primary:active { transform: translateY(1px); }
+
+    .btn-outline {
+      background: var(--color-card); color: var(--color-text);
+      border: 1px solid var(--color-border-strong);
+      font-weight: 600; cursor: pointer; padding: 6px 10px;
+      font-size: 12px; border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: all 150ms ease;
+    }
+    .btn-outline:hover {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+
+    /* Result Card */
+    .result-card {
+      margin-top: 14px;
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      border-top: 3px solid var(--color-primary);
+      border-radius: var(--radius-lg);
+      padding: 12px 13px;
+      box-shadow: var(--shadow-sm);
+      display: none;
+    }
+    .res-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .res-title { font-weight: 700; font-size: 13.5px; color: var(--color-secondary); }
+    .res-endpoints { font-size: 12px; color: var(--color-text-muted); margin-top: 3px; line-height: 1.4; }
+    .res-note {
+      display: none; font-size: 11.5px; padding: 7px 9px;
+      border-radius: 7px; margin-top: 8px; line-height: 1.4;
+    }
+
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 11px 0;
+    }
+    .metric-box {
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: 9px; padding: 8px 6px; text-align: center;
+    }
+    .metric-val {
+      font-family: var(--font-mono); font-size: 16px; font-weight: 700;
+      color: var(--color-primary); font-variant-numeric: tabular-nums;
+    }
+    .metric-lbl { font-size: 10.5px; font-weight: 500; color: var(--color-text-muted); margin-top: 1px; }
+
+    .steps-hdr {
+      font-size: 11.5px; font-weight: 700; color: var(--color-secondary);
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px;
+    }
+    .steps-list {
+      max-height: 215px; overflow-y: auto;
+      border-top: 1px solid var(--color-border); padding-top: 8px;
+      padding-right: 3px;
+    }
+    .step-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 9px; font-size: 12px; border-radius: 8px; margin-bottom: 5px;
+      background: var(--color-bg); border: 1px solid var(--color-border);
+      transition: border-color 140ms ease;
+    }
+    .step-row:hover { border-color: #94A3B8; }
+    .step-dist {
+      font-family: var(--font-mono); font-weight: 700; font-size: 11.5px;
+      color: var(--color-secondary); white-space: nowrap;
+    }
+    .step-badge {
+      display: inline-block; font-size: 10px; padding: 1px 7px;
+      border-radius: 999px; font-weight: 600; margin-top: 2px;
+    }
+    .badge-walk { background: #E0F2FE; color: #0369A1; }
+    .badge-stair { background: #FEE2E2; color: #B91C1C; }
+    .badge-road { background: #E2E8F0; color: #334155; }
+
+    /* Preset Test Routes */
+    .presets-box {
+      margin-top: 16px; padding-top: 14px;
+      border-top: 1px dashed var(--color-border-strong);
+    }
+    .presets-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600;
+      background: var(--color-muted); border: 1px solid var(--color-border);
+      color: var(--color-secondary); cursor: pointer;
+      transition: all 150ms ease;
+    }
+    .preset-chip:hover {
+      background: var(--color-primary); color: #fff; border-color: var(--color-primary);
+    }
+
+    /* Building Inspector (Tab 2) */
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 11px; }
+    .f-pill {
+      padding: 5px 10px; font-size: 11.5px; font-weight: 600;
+      border-radius: 999px; border: 1px solid var(--color-border-strong);
+      background: var(--color-card); cursor: pointer; color: var(--color-text-muted);
+      transition: all 150ms ease;
+    }
+    .f-pill:hover { border-color: var(--color-primary); color: var(--color-primary); }
+    .f-pill.active {
+      background: var(--color-primary); color: #fff; border-color: var(--color-primary);
+    }
+
+    .bldg-card-item {
+      padding: 10px 12px; border: 1px solid var(--color-border);
+      border-radius: var(--radius-md); margin-bottom: 8px; cursor: pointer;
+      background: var(--color-card);
+      transition: border-color 150ms ease, background 150ms ease, transform 120ms ease;
+    }
+    .bldg-card-item:hover {
+      border-color: var(--color-primary); background: var(--color-primary-soft);
+      transform: translateX(2px);
+    }
+    .bldg-code-pill {
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
+      color: var(--color-primary); background: var(--color-primary-soft);
+      border: 1px solid #99F6E4; padding: 1px 7px; border-radius: 6px;
+    }
+
+    .bldg-detail-box {
+      background: var(--color-card);
+      border: 1px solid var(--color-border-strong);
+      border-top: 3px solid var(--color-primary);
+      border-radius: var(--radius-lg);
+      padding: 13px; margin-bottom: 14px;
+      box-shadow: var(--shadow-md); display: none;
+    }
+    .room-table {
+      width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px;
+      border-radius: 8px; overflow: hidden; border: 1px solid var(--color-border);
+    }
+    .room-table th {
+      background: var(--color-secondary); color: #fff;
+      text-align: left; padding: 7px 6px; font-size: 11px; font-weight: 600;
+    }
+    .room-table td {
+      padding: 7px 6px; border-bottom: 1px solid var(--color-border);
+    }
+    .room-table tbody tr:nth-child(even) { background: var(--color-bg); }
+
+    /* Map Container & Floating Cards (Solid high-contrast per UI/UX Pro Max) */
+    .map-container { flex: 1; position: relative; height: 100%; min-width: 0; }
+    #map { width: 100%; height: 100%; background: #E2E8F0; }
+
+    .map-controls-panel {
+      position: absolute; top: 14px; right: 14px; z-index: 900;
+      background: var(--color-card); padding: 11px 13px;
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
+      border: 1px solid var(--color-border);
+      font-size: 12px; width: 224px;
+    }
+    .panel-title {
+      display: flex; align-items: center; gap: 6px;
+      margin: 0 0 7px 0; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--color-secondary);
+      border-bottom: 1px solid var(--color-border); padding-bottom: 5px;
+    }
+    .layer-chk {
+      display: flex; align-items: center; gap: 8px;
+      margin: 5px 0; cursor: pointer; font-weight: 500; color: var(--color-text);
+    }
+    .layer-chk input[type="checkbox"] {
+      accent-color: var(--color-primary); width: 14px; height: 14px; cursor: pointer;
+    }
+
+    .legend-box {
+      position: absolute; bottom: 26px; right: 14px; z-index: 900;
+      background: var(--color-card); padding: 11px 13px;
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
+      border: 1px solid var(--color-border); font-size: 11.5px; width: 224px;
+    }
+    .leg-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--color-text); }
+    .leg-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; border: 1px solid rgba(15,23,42,0.18); }
+    .leg-line { width: 18px; height: 3px; display: inline-block; flex-shrink: 0; border-radius: 2px; }
+
+    .error-banner {
+      background: var(--color-danger-soft); border: 1px solid #FECACA;
+      color: #B91C1C; padding: 9px 11px; border-radius: 8px;
+      font-size: 12px; font-weight: 500; margin-top: 10px; display: none;
+    }
+
+    /* Responsive adjustments for smaller screens */
+    @media (max-width: 860px) {
+      .stats-pill { display: none; }
+      .sidebar { width: 345px; min-width: 310px; }
+    }
+    @media (max-width: 720px) {
+      html, body { height: auto !important; min-height: 100%; overflow-y: auto !important; display: block !important; }
+      .navbar { flex-wrap: wrap; padding: 8px 12px; gap: 8px; height: auto; }
+      .brand-sub, .search-kbd, .legend-box { display: none; }
+      .brand-title { font-size: 14px; }
+      .search-wrap { width: 100%; max-width: none; }
+      .search-input, select { font-size: 16px; }
+      .select-group select { height: 42px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .leaflet-tooltip { max-width: 195px; white-space: normal; font-size: 11px; line-height: 1.3; }
+      .main-wrap { display: flex; flex-direction: column-reverse; flex: none !important; height: auto !important; overflow: visible !important; }
+      .sidebar { flex: none !important; width: 100%; max-width: none; height: auto !important; overflow: visible !important; border-right: none; border-top: 1px solid var(--color-border); }
+      .map-container { flex: none !important; width: 100%; height: 50dvh !important; min-height: 320px; }
+      .map-controls-panel { max-width: 210px; padding: 8px 10px; top: 8px; right: 8px; }
+      .map-controls-panel.collapsed .layer-chk,
+      .map-controls-panel.collapsed #basemapSelect,
+      .map-controls-panel.collapsed .panel-title:not(:first-child) { display: none; }
+      .btn-primary, .btn-outline, .mode-pill, .tab-btn { min-height: 42px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#mainWorkspace" class="skip-link">Chuyển đến nội dung chính</a>
+
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Bản đồ Không gian &amp; Tìm đường ĐH Nha Trang</div>
+        <div class="brand-sub">CSDL GeoPackage (EPSG:32649) • Mạng đường đi bộ &amp; Thuật toán Dijkstra</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </span>
+      <input id="globalSearch" class="search-input" type="text" aria-label="Tìm kiếm tòa nhà hoặc phòng học" placeholder="Tìm tòa nhà, phòng (G3.204, A-10...)" autocomplete="off" />
+      <span class="search-kbd" aria-hidden="true">/</span>
+      <div id="searchDropdown" class="search-dropdown" role="listbox"></div>
+    </div>
+
+    <div class="stats-pill" title="Dữ liệu nạp trực tiếp từ ntu_campus.gpkg">
+      <span class="stats-dot" aria-hidden="true"></span>
+      <span id="statsPill">Đang tải dữ liệu...</span>
+    </div>
+  </header>
+
+  <main id="mainWorkspace" class="main-wrap">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar" aria-label="Bảng điều khiển tìm đường và tra cứu">
+      <div class="tabs-bar">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('routing')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="6" cy="19" r="3"></circle>
+              <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path>
+              <circle cx="18" cy="5" r="3"></circle>
+            </svg>
+            Tìm đường (Dijkstra)
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('buildings')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+              <path d="M9 22v-4h6v4"></path>
+              <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>
+            </svg>
+            Tòa nhà &amp; Phòng học
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: ROUTING -->
+      <div id="tab-routing" class="tab-pane active">
+        <span class="section-label">Chọn danh mục địa điểm nhanh</span>
+        <div class="filter-pills" id="routeCategoryFilters" style="margin-bottom:10px;">
+          <button type="button" class="f-pill active" onclick="filterRouteEndpoints('ALL', this)">Tất cả</button>
+          <button type="button" class="f-pill" data-cat-icon="PARKING" onclick="filterRouteEndpoints('GATE_PARK', this)">Cổng &amp; Nhà xe</button>
+          <button type="button" class="f-pill" data-cat-icon="LECTURE" onclick="filterRouteEndpoints('LECTURE', this)">Giảng đường</button>
+          <button type="button" class="f-pill" data-cat-icon="ADMIN" onclick="filterRouteEndpoints('ADMIN', this)">Hành chính &amp; Thư viện</button>
+          <button type="button" class="f-pill" data-cat-icon="HALL" onclick="filterRouteEndpoints('LIB_HALL', this)">Hội trường</button>
+          <button type="button" class="f-pill" data-cat-icon="DORM" onclick="filterRouteEndpoints('DORM', this)">Ký túc xá</button>
+          <button type="button" class="f-pill" data-cat-icon="CANTEEN" onclick="filterRouteEndpoints('UTIL', this)">Căn tin &amp; Thể thao</button>
+        </div>
+        <span class="section-label">Chọn hành trình đi bộ</span>
+        <div class="route-box">
+          <div class="route-rail" aria-hidden="true">
+            <span class="rail-dot-start"></span>
+            <span class="rail-line"></span>
+            <span class="rail-dot-end"></span>
+          </div>
+          <div class="route-inputs">
+            <div class="select-group">
+              <label for="startSelect">Điểm xuất phát (A)</label>
+              <select id="startSelect"></select>
+            </div>
+            <div class="select-group">
+              <label for="endSelect">Điểm đích đến (B)</label>
+              <select id="endSelect"></select>
+            </div>
+          </div>
+          <button class="btn-swap" onclick="swapEndpoints()" title="Đảo chiều đi/đến" aria-label="Đảo chiều điểm xuất phát và điểm đích">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 16V4M7 4L3 8M7 4l4 4"></path>
+              <path d="M17 8v12m0 0l4-4m-4 4l-4-4"></path>
+            </svg>
+          </button>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <button type="button" id="gpsBtn" class="btn-outline" style="flex:1; justify-content:center;" onclick="useMyLocation()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path><circle cx="12" cy="12" r="8"></circle></svg>
+            Vị trí GPS của tôi
+          </button>
+          <button type="button" id="mapPickBtn" class="btn-outline" style="flex:1; justify-content:center;" onclick="toggleMapPick()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+            Bấm bản đồ chọn đích
+          </button>
+        </div>
+
+        <button class="btn-primary" onclick="runRouting()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+          </svg>
+          Tìm đường đi ngắn nhất
+        </button>
+        <div id="routeError" class="error-banner" role="alert"></div>
+
+        <div id="routeResult" class="result-card">
+          <div class="res-header">
+            <div class="res-title" id="resTitle">Lộ trình tối ưu</div>
+            <button type="button" id="copyLinkBtn" class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="copyRouteLink()">Sao chép link</button>
+          </div>
+          <div class="res-endpoints" id="resEndpoints"></div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-val" id="resDist">--</div>
+              <div class="metric-lbl">Khoảng cách</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val" id="resTime">--</div>
+              <div class="metric-lbl">Đi bộ (phút)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val" id="resStairs">--</div>
+              <div class="metric-lbl">Đoạn bậc thang</div>
+            </div>
+          </div>
+          <div class="steps-hdr">
+            <span>Chi tiết các chặng di chuyển</span>
+            <span style="font-family:var(--font-mono); font-size:11px; color:var(--color-text-muted);"><span id="resNodes">--</span> nút đồ thị</span>
+          </div>
+          <div id="stepsList" class="steps-list"></div>
+        </div>
+
+        <div class="presets-box">
+          <span class="section-label">Kịch bản kiểm thử nhanh tại NTU</span>
+          <div class="presets-grid">
+            <button type="button" class="preset-chip" onclick="runPreset('CONG_CHINH_NTU','NHA_G3')">Cổng chính (NĐC) ➔ G-3</button>
+            <button type="button" class="preset-chip" onclick="runPreset('CONG_CHINH_NTU','HOI_TRUONG_1')">Cổng chính ➔ Hội trường 1</button>
+            <button type="button" class="preset-chip" onclick="runPreset('KTX_K1','THU_VIEN_1')">KTX K-1 ➔ Thư viện</button>
+            <button type="button" class="preset-chip" onclick="runPreset('NHA_THI_DAU','HOI_TRUONG_3')">Nhà thi đấu ➔ HT-3</button>
+            <button type="button" class="preset-chip" onclick="runPreset('NHA_A1','NHA_X3')">Hiệu bộ A-1 ➔ Nhà X-3 (CNTT)</button>
+            <button type="button" class="preset-chip" onclick="runPreset('NHA_G1','HOI_TRUONG_2')">Giảng đường G-1 ➔ Hội trường 2</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BUILDINGS & ROOMS -->
+      <div id="tab-buildings" class="tab-pane">
+        <div id="bldgDetailBox" class="bldg-detail-box"></div>
+        <span class="section-label">Lọc theo phân khu chức năng</span>
+        <div class="filter-pills" id="categoryFilters">
+          <button type="button" class="f-pill active" onclick="filterBuildings('ALL', this)">Tất cả</button>
+          <button type="button" class="f-pill" onclick="filterBuildings('Giảng đường', this)">Giảng đường</button>
+          <button type="button" class="f-pill" onclick="filterBuildings('Khoa & Xưởng', this)">Khoa &amp; Xưởng</button>
+          <button type="button" class="f-pill" onclick="filterBuildings('Hành chính', this)">Hành chính &amp; Y tế</button>
+          <button type="button" class="f-pill" onclick="filterBuildings('Thư viện', this)">Thư viện</button>
+          <button type="button" class="f-pill" onclick="filterBuildings('Hội trường', this)">Hội trường</button>
+          <button type="button" class="f-pill" onclick="filterBuildings('Ký túc xá', this)">KTX</button>
+        </div>
+        <div id="buildingList"></div>
+      </div>
+    </aside>
+
+    <!-- MAP AREA -->
+    <section class="map-container" aria-label="Bản đồ tương tác khuôn viên Trường Đại học Nha Trang">
+      <div id="map"></div>
+
+      <div id="mapControlsPanel" class="map-controls-panel">
+        <h4 class="panel-title" style="cursor:pointer; justify-content:space-between;" onclick="if(window.innerWidth<=720) document.getElementById('mapControlsPanel').classList.toggle('collapsed')">
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 17 12 22 22 17"></polyline>
+              <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+            Lớp &amp; Nền
+          </span>
+          <span style="font-size:10px; opacity:0.7;">▾</span>
+        </h4>
+        <label class="layer-chk"><input type="checkbox" checked onchange="toggleLayer('buildings', this.checked)" /> Tòa nhà (toa_nha)</label>
+        <label class="layer-chk"><input type="checkbox" checked onchange="toggleLayer('roads', this.checked)" /> Mạng đường đi bộ</label>
+        <label class="layer-chk"><input type="checkbox" onchange="toggleLayer('entrances', this.checked)" /> Lối vào (loi_vao)</label>
+        <label class="layer-chk"><input type="checkbox" checked onchange="toggleLayer('pois', this.checked)" /> Cổng &amp; Tiện ích (POI)</label>
+
+        <h4 class="panel-title" style="margin-top:10px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+          </svg>
+          Bản đồ nền (Basemap)
+        </h4>
+        <select id="basemapSelect" aria-label="Chọn bản đồ nền" style="height:32px; font-size:12px;" onchange="changeBasemap(this.value)">
+          <option value="osm">OpenStreetMap chuẩn (Mặc định)</option>
+          <option value="esri_street">Bản đồ đường Esri Street</option>
+          <option value="satellite">Ảnh vệ tinh (Esri Satellite)</option>
+        </select>
+      </div>
+
+      <div class="legend-box">
+        <div class="panel-title">Chú giải bản đồ</div>
+        <div class="leg-row"><span class="leg-dot" style="background:#9333ea;"></span> Giảng đường (G-1..G-8, B-3)</div>
+        <div class="leg-row"><span class="leg-dot" style="background:#facc15;"></span> Ký túc xá (K-1..K-9)</div>
+        <div class="leg-row"><span class="leg-dot" style="background:#b45309;"></span> Hành chính / Thư viện / A-2,3,4</div>
+        <div class="leg-row"><span class="leg-dot" style="background:#0ea5e9;"></span> Khoa &amp; Xưởng (X-1, X-3, A-10)</div>
+        <div class="leg-row"><span class="leg-dot" style="background:#ec4899;"></span> Hội trường (HT-1, HT-2, HT-3)</div>
+        <div class="leg-row"><span class="leg-dot" style="background:#16a34a;"></span> Nhà thi đấu, Sân vận động, Bể nước</div>
+        <div class="leg-row"><span class="leg-line" style="background:#0284c7;"></span> Đường đi bộ / Nội bộ</div>
+        <div class="leg-row"><span class="leg-line" style="background:repeating-linear-gradient(90deg,#dc2626 0 4px,transparent 4px 7px);"></span> Bậc thang dốc (Steps)</div>
+        <div class="leg-row"><span class="leg-line" style="background:#2563EB; height:4px;"></span> Tuyến đường ngắn nhất (Mét)</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let map, basemaps = {}, currentBasemap;
+    let layers = {
+      buildings: L.layerGroup(),
+      roads: L.layerGroup(),
+      entrances: L.layerGroup(),
+      pois: L.layerGroup(),
+      route: L.layerGroup(),
+      gps: L.layerGroup(),
+    };
+    let campusData = null;
+    let buildingPolygons = {};
+    let currentMode = 'shortest';
+    let currentCategory = 'ALL';
+
+    // Initialize Leaflet Map centered on Nha Trang University (keyboard nav enabled)
+    map = L.map('map', { zoomControl: true, keyboard: true }).setView([12.2683, 109.2020], 17);
+
+    basemaps.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 20, maxNativeZoom: 18, attribution: '© OpenStreetMap'
+    });
+    basemaps.esri_street = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 20, attribution: '© Esri World Street Map'
+    });
+    basemaps.satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 20, attribution: '© Esri World Imagery'
+    });
+
+    currentBasemap = basemaps.osm.addTo(map);
+    layers.roads.addTo(map);
+    layers.buildings.addTo(map);
+    layers.pois.addTo(map);
+    layers.route.addTo(map);
+    layers.gps.addTo(map);
+
+    let mapIconEntries = [];
+    let currentRouteCat = 'ALL';
+
+    function changeBasemap(key) {
+      if (currentBasemap) map.removeLayer(currentBasemap);
+      currentBasemap = basemaps[key].addTo(map);
+    }
+
+    function toggleLayer(name, visible) {
+      if (visible) map.addLayer(layers[name]);
+      else map.removeLayer(layers[name]);
+    }
+
+    function getCategoryIconKey(chucNang, maOrLoai = '') {
+      const s = `${chucNang || ''} ${maOrLoai || ''}`.toLowerCase();
+      if (s.includes('nhà xe')) return 'PARKING';
+      if (s.includes('cổng')) return 'GATE';
+      if (s.includes('căng tin') || s.includes('cantin') || s.includes('cafe') || s.includes('fast_food')) return 'CANTEEN';
+      if (s.includes('thể thao') || s.includes('sân vận động') || s.includes('nhà thi đấu')) return 'SPORT';
+      if (s.includes('hội trường')) return 'HALL';
+      if (s.includes('ký túc xá')) return 'DORM';
+      if (s.includes('giảng đường')) return 'LECTURE';
+      if (s.includes('hành chính') || s.includes('thư viện') || s.includes('khoa')) return 'ADMIN';
+      return 'UTIL';
+    }
+
+    const CAT_ICONS = {
+      LECTURE: { bg: '#60A5FA', svg: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>' },
+      HALL:    { bg: '#5AC2CE', svg: '<path d="M5 10V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 10h18v6H3z"/><path d="M6 16v4M18 16v4"/>' },
+      SPORT:   { bg: '#65C43E', svg: '<circle cx="12" cy="12" r="9"/><path d="M12 7l3 2.2-1.1 3.6h-3.8L9 9.2z"/><path d="M12 3v4M20.5 9.5l-5.5-.3M17.5 19l-3.6-6.2M6.5 19l3.6-6.2M3.5 9.5l5.5-.3"/>' },
+      ADMIN:   { bg: '#E06C62', svg: '<rect x="4" y="3" width="10" height="18" rx="1"/><path d="M14 9h6v12h-6"/><path d="M8 7h2M8 11h2M8 15h2M17 13h1M17 17h1"/>' },
+      CANTEEN: { bg: '#7FD858', svg: '<path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v4M9 3v4M16 3v18M16 3c2 2 2 6 0 8"/>' },
+      DORM:    { bg: '#F5B74F', svg: '<path d="M3 7v11M21 11v7M3 14h18"/><path d="M7 10a2 2 0 1 0 0.01 0M11 10h7a2 2 0 0 1 2 2v2H11z"/>' },
+      PARKING: { bg: '#8E8E84', svg: '<circle cx="6.5" cy="16.5" r="3"/><circle cx="17.5" cy="16.5" r="3"/><path d="M9.5 16.5h4l2-6h-5l-2 3h4M15.5 10.5l-1.5-3h-2"/>' },
+      GATE:    { bg: '#DC2626', svg: '<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-6h6v6"/>' },
+      UTIL:    { bg: '#F59E0B', svg: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>' },
+    };
+
+    function renderCatBadgeHtml(key, size = 20) {
+      const cfg = CAT_ICONS[key] || CAT_ICONS.UTIL;
+      const svgSize = Math.round(size * 0.58);
+      return `<span style="width:${size}px;height:${size}px;border-radius:50%;background:${cfg.bg};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.22);border:1.5px solid #fff;"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cfg.svg}</svg></span>`;
+    }
+
+    function getBuildingColor(chucNang) {
+      if (!chucNang) return '#cbd5e1';
+      if (chucNang.includes('Giảng đường')) return '#9333ea';
+      if (chucNang.includes('Ký túc xá')) return '#facc15';
+      if (chucNang === 'Hội trường') return '#ec4899';
+      if (chucNang.includes('Hành chính')) return '#b45309';
+      if (chucNang.includes('Khoa & Xưởng')) return '#0ea5e9';
+      if (chucNang.includes('Thư viện')) return '#d97706';
+      if (chucNang.includes('Thể thao') || chucNang.includes('Hạ tầng')) return '#16a34a';
+      return '#cbd5e1';
+    }
+
+    async function loadCampusData() {
+      const res = await fetch('/api/campus-data');
+      campusData = await res.json();
+      const st = campusData.stats;
+      document.getElementById('statsPill').innerText =
+        `${st.buildings} tòa nhà • ${st.roads} đoạn đường • ${st.rooms} phòng (EPSG:32649)`;
+
+      renderMapLayers();
+      populateSelectors();
+      renderBuildingList();
+      document.querySelectorAll('[data-cat-icon]').forEach(btn => {
+        const key = btn.getAttribute('data-cat-icon');
+        if (!btn.querySelector('span[data-badge]')) {
+          btn.style.display = 'inline-flex';
+          btn.style.alignItems = 'center';
+          btn.style.gap = '5px';
+          btn.insertAdjacentHTML('afterbegin', `<span data-badge="1" style="display:inline-flex;">${renderCatBadgeHtml(key, 18)}</span>`);
+        }
+      });
+
+      document.getElementById('startSelect').value = 'CONG_CHINH_NTU';
+      document.getElementById('endSelect').value = 'NHA_G3';
+
+      const params = new URLSearchParams(window.location.search);
+      const qParam = params.get('q');
+      const fromParam = params.get('from');
+      const toParam = params.get('to');
+      if (fromParam && toParam) {
+        ensureEndpointOption('startSelect', fromParam);
+        ensureEndpointOption('endSelect', toParam);
+      }
+      if (qParam) {
+        searchInput.value = qParam;
+        const bMatch = campusData.buildings.find(b => b.ma_toanha === qParam);
+        if (bMatch) inspectBuilding(bMatch.ma_toanha, true);
+      }
+      runRouting();
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[ch]));
+    }
+
+    function renderMapLayers() {
+      // 1. Roads
+      layers.roads.clearLayers();
+      campusData.roads.forEach(r => {
+        let color = '#0284c7', weight = 2.2, dash = null, opacity = 0.72;
+        if (r.loai_duong === 'Bậc thang dốc') {
+          color = '#dc2626'; weight = 3.0; dash = '4, 5'; opacity = 0.92;
+        } else if (r.loai_duong === 'Lối vào tòa nhà') {
+          color = '#0d9488'; weight = 1.8; dash = '2, 3'; opacity = 0.75;
+        } else if (r.loai_duong === 'Đường ngoài ranh giới') {
+          color = '#64748b'; weight = 3.5; opacity = 0.45;
+        }
+        const poly = L.polyline(r.wgs_pts, { color, weight, dashArray: dash, opacity });
+        poly.bindTooltip(`${escapeHtml(r.ten_duong)} (${escapeHtml(r.loai_duong)}, ${r.chieu_dai_m} m)`);
+        poly.addTo(layers.roads);
+      });
+
+      // 2. Buildings
+      layers.buildings.clearLayers();
+      buildingPolygons = {};
+      mapIconEntries = [];
+      const iconKeyToGroup = (k) => ({
+        PARKING: 'GATE_PARK', GATE: 'GATE_PARK',
+        LECTURE: 'LECTURE', ADMIN: 'ADMIN', HALL: 'LIB_HALL', DORM: 'DORM',
+      }[k] || 'UTIL');
+
+      campusData.buildings.forEach(b => {
+        const col = getBuildingColor(b.chuc_nang);
+        const poly = L.polygon(b.wgs_ring, {
+          color: '#1e293b',
+          weight: b.is_named ? 1.6 : 0.8,
+          fillColor: col,
+          fillOpacity: b.is_named ? 0.74 : 0.35
+        });
+        poly.bindTooltip(`<b>${escapeHtml(b.ten_toanha)}</b><br>${escapeHtml(b.chuc_nang)} • ${b.so_tang} tầng (${b.dien_tich_m2} m²)`);
+        poly.on('click', () => inspectBuilding(b.ma_toanha, true));
+        poly.addTo(layers.buildings);
+        buildingPolygons[b.ma_toanha] = poly;
+        if (b.is_named && b.center_wgs) {
+          const catKey = getCategoryIconKey(b.chuc_nang, b.ten_toanha);
+          const m = L.marker(b.center_wgs, {
+            icon: L.divIcon({
+              className: 'cat-pin',
+              html: renderCatBadgeHtml(catKey, 20),
+              iconSize: [20, 20],
+              iconAnchor: [10, 10],
+            }),
+          }).bindTooltip(escapeHtml(b.ten_toanha))
+            .on('click', () => inspectBuilding(b.ma_toanha, true))
+            .addTo(layers.buildings);
+          mapIconEntries.push({ marker: m, group: iconKeyToGroup(catKey), layer: layers.buildings });
+        }
+      });
+
+      // 3. Entrances
+      layers.entrances.clearLayers();
+      campusData.entrances.forEach(e => {
+        L.circleMarker(e.wgs, {
+          radius: 3.5, color: '#ffffff', weight: 1, fillColor: '#0d9488', fillOpacity: 0.95
+        }).bindTooltip(escapeHtml(e.ten_loivao)).addTo(layers.entrances);
+      });
+
+      // 4. POIs & Gates
+      layers.pois.clearLayers();
+      campusData.pois.forEach(p => {
+        const isGate = p.loai_poi && p.loai_poi.includes('Cổng');
+        const isParking = p.loai_poi === 'Nhà xe';
+        const poiPhotoHtml = (p.photos && p.photos.length > 0)
+          ? `<img src="${escapeHtml(p.photos[0])}" alt="${escapeHtml(p.ten_poi)}" style="width:100%; max-width:210px; height:115px; object-fit:cover; border-radius:6px; margin:6px 0 2px; display:block;" />`
+          : '';
+        const poiCatKey = getCategoryIconKey(p.loai_poi, p.ten_poi);
+        const marker = L.marker(p.wgs, {
+          icon: L.divIcon({
+            className: 'cat-pin',
+            html: renderCatBadgeHtml(poiCatKey, isGate || isParking ? 22 : 18),
+            iconSize: [isGate || isParking ? 22 : 18, isGate || isParking ? 22 : 18],
+            iconAnchor: [isGate || isParking ? 11 : 9, isGate || isParking ? 11 : 9],
+          }),
+        });
+        marker.bindPopup(`<b>${escapeHtml(p.ten_poi)}</b><br><small>Loại: ${escapeHtml(p.loai_poi)}</small>${poiPhotoHtml}
+          <div style="margin-top:8px; display:flex; gap:6px;">
+            <button class="btn-outline" onclick="setEndpoint('start','${escapeHtml(p.ma_poi)}')">Xuất phát</button>
+            <button class="btn-outline" onclick="setEndpoint('end','${escapeHtml(p.ma_poi)}')">Đích đến</button>
+          </div>`);
+        if (isGate || isParking) marker.bindTooltip(escapeHtml(p.ten_poi), { permanent: false });
+        marker.addTo(layers.pois);
+        mapIconEntries.push({ marker, group: iconKeyToGroup(poiCatKey), layer: layers.pois });
+      });
+    }
+
+    function filterRouteEndpoints(cat, el) {
+      if (cat !== 'ALL' && currentRouteCat === cat) {
+        cat = 'ALL';
+        el = document.querySelector('#routeCategoryFilters .f-pill');
+      }
+      currentRouteCat = cat;
+      document.querySelectorAll('#routeCategoryFilters .f-pill').forEach(p => p.classList.remove('active'));
+      if (el) el.classList.add('active');
+      populateSelectors(cat);
+      mapIconEntries.forEach(({ marker, group, layer }) => {
+        const show = (cat === 'ALL' || group === cat);
+        if (show && !layer.hasLayer(marker)) layer.addLayer(marker);
+        else if (!show && layer.hasLayer(marker)) layer.removeLayer(marker);
+      });
+    }
+
+    function populateSelectors(filterCat = 'ALL') {
+      const startSel = document.getElementById('startSelect');
+      const endSel = document.getElementById('endSelect');
+      const prevStart = startSel.value;
+      const prevEnd = endSel.value;
+      startSel.innerHTML = '';
+      endSel.innerHTML = '';
+
+      const addOptGroup = (sel, label, items, idKey, nameKey) => {
+        if (!items || items.length === 0) return;
+        const grp = document.createElement('optgroup');
+        grp.label = label;
+        items.forEach(it => {
+          const opt = document.createElement('option');
+          opt.value = it[idKey];
+          opt.textContent = it[nameKey];
+          grp.appendChild(opt);
+        });
+        sel.appendChild(grp);
+      };
+
+      const gates = campusData.pois.filter(p => p.loai_poi && p.loai_poi.includes('Cổng'));
+      const parkings = campusData.pois.filter(p => p.loai_poi === 'Nhà xe');
+      const otherPois = campusData.pois.filter(p => (!p.loai_poi || !p.loai_poi.includes('Cổng')) && p.loai_poi !== 'Nhà xe');
+
+      const namedBldgs = campusData.buildings.filter(b => b.is_named);
+      const lectureBldgs = namedBldgs.filter(b => b.chuc_nang === 'Giảng đường');
+      const adminSciBldgs = namedBldgs.filter(b => b.chuc_nang && (b.chuc_nang.includes('Hành chính') || b.chuc_nang.includes('Khoa')));
+      const libHallBldgs = namedBldgs.filter(b => b.chuc_nang && (b.chuc_nang.includes('Thư viện') || b.chuc_nang.includes('Hội trường')));
+      const dormBldgs = namedBldgs.filter(b => b.chuc_nang === 'Ký túc xá');
+      const sportUtilBldgs = namedBldgs.filter(b => b.chuc_nang && (b.chuc_nang.includes('Thể thao') || b.chuc_nang.includes('Hạ tầng')));
+      const otherBldgs = campusData.buildings.filter(b => !b.is_named);
+
+      const groupsByCat = {
+        ALL: [
+          ['Cổng trường', gates, 'ma_poi', 'ten_poi'],
+          ['Nhà giữ xe', parkings, 'ma_poi', 'ten_poi'],
+          ['Giảng đường', lectureBldgs, 'ma_toanha', 'ten_toanha'],
+          ['Hành chính, Khoa & Y tế', adminSciBldgs, 'ma_toanha', 'ten_toanha'],
+          ['Thư viện & Hội trường', libHallBldgs, 'ma_toanha', 'ten_toanha'],
+          ['Ký túc xá', dormBldgs, 'ma_toanha', 'ten_toanha'],
+          ['Tiện ích, Thể thao & Dịch vụ', [...otherPois, ...sportUtilBldgs], 'ma_poi', 'ten_poi'],
+        ],
+        GATE_PARK: [['Cổng trường', gates, 'ma_poi', 'ten_poi'], ['Nhà giữ xe', parkings, 'ma_poi', 'ten_poi']],
+        LECTURE: [['Giảng đường', lectureBldgs, 'ma_toanha', 'ten_toanha']],
+        ADMIN: [['Hành chính, Khoa & Y tế', adminSciBldgs, 'ma_toanha', 'ten_toanha']],
+        LIB_HALL: [['Thư viện & Hội trường', libHallBldgs, 'ma_toanha', 'ten_toanha']],
+        DORM: [['Ký túc xá', dormBldgs, 'ma_toanha', 'ten_toanha']],
+        UTIL: [
+          ['Điểm tiện ích & Dịch vụ', otherPois, 'ma_poi', 'ten_poi'],
+          ['Thể thao & Hạ tầng', sportUtilBldgs, 'ma_toanha', 'ten_toanha'],
+        ],
+      };
+
+      const selectedGroups = groupsByCat[filterCat] || groupsByCat.ALL;
+      const fillSelect = (sel, prevVal) => {
+        selectedGroups.forEach(([lbl, items, idK, nameK]) => {
+          // Handle mixed POI + Building list cleanly
+          if (lbl === 'Tiện ích, Thể thao & Dịch vụ') {
+            addOptGroup(sel, 'Điểm tiện ích & Dịch vụ', otherPois, 'ma_poi', 'ten_poi');
+            addOptGroup(sel, 'Thể thao & Hạ tầng', sportUtilBldgs, 'ma_toanha', 'ten_toanha');
+          } else {
+            addOptGroup(sel, lbl, items, idK, nameK);
+          }
+        });
+        if (prevVal) {
+          ensureEndpointOption(sel.id, prevVal);
+        }
+      };
+
+      fillSelect(startSel, prevStart);
+      fillSelect(endSel, prevEnd);
+    }
+
+    function switchTab(tabName) {
+      const btns = document.querySelectorAll('.tab-btn');
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+      if (tabName === 'routing') {
+        btns[0].classList.add('active'); btns[0].setAttribute('aria-selected', 'true');
+        document.getElementById('tab-routing').classList.add('active');
+      } else {
+        btns[1].classList.add('active'); btns[1].setAttribute('aria-selected', 'true');
+        document.getElementById('tab-buildings').classList.add('active');
+      }
+    }
+
+    function swapEndpoints() {
+      const s = document.getElementById('startSelect');
+      const e = document.getElementById('endSelect');
+      const sVal = s.value, sText = s.options[s.selectedIndex]?.textContent || null;
+      const eVal = e.value, eText = e.options[e.selectedIndex]?.textContent || null;
+      ensureEndpointOption('startSelect', eVal, eText);
+      ensureEndpointOption('endSelect', sVal, sText);
+      runRouting();
+    }
+
+    function setEndpoint(which, id) {
+      switchTab('routing');
+      ensureEndpointOption(which === 'start' ? 'startSelect' : 'endSelect', id);
+      const s = document.getElementById('startSelect').value;
+      const e = document.getElementById('endSelect').value;
+      if (s && e && s !== e) runRouting();
+    }
+
+    function runPreset(sId, eId) {
+      switchTab('routing');
+      ensureEndpointOption('startSelect', sId);
+      ensureEndpointOption('endSelect', eId);
+      runRouting();
+    }
+
+    async function runRouting() {
+      const startId = document.getElementById('startSelect').value;
+      const endId = document.getElementById('endSelect').value;
+      const errBox = document.getElementById('routeError');
+      const resBox = document.getElementById('routeResult');
+      errBox.style.display = 'none';
+
+      const resp = await fetch(`/api/route?start=${encodeURIComponent(startId)}&end=${encodeURIComponent(endId)}`);
+      const data = await resp.json();
+      if (!resp.ok) {
+        resBox.style.display = 'none';
+        errBox.textContent = data.error || 'Lỗi tìm đường';
+        errBox.style.display = 'block';
+        layers.route.clearLayers();
+        return;
+      }
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('from', startId);
+      url.searchParams.set('to', endId);
+      url.searchParams.delete('mode');
+      history.replaceState(null, '', url);
+
+      document.getElementById('resTitle').innerText = 'Lộ trình ngắn nhất (Dijkstra)';
+      document.getElementById('resEndpoints').innerText = `${data.start.name} ➔ ${data.end.name}`;
+
+      document.getElementById('resDist').innerText = `${data.total_distance_m} m`;
+      document.getElementById('resTime').innerText = `~${data.estimated_minutes}`;
+      document.getElementById('resStairs').innerText = data.steps_segments;
+      document.getElementById('resNodes').innerText = data.nodes_visited;
+
+      const listEl = document.getElementById('stepsList');
+      listEl.innerHTML = '';
+      data.instructions.forEach((seg, idx) => {
+        const badgeCls = seg.loai_duong.includes('Bậc thang') ? 'badge-stair' :
+                         (seg.loai_duong.includes('đi bộ') || seg.loai_duong.includes('Lối vào') ? 'badge-walk' : 'badge-road');
+        const div = document.createElement('div');
+        div.className = 'step-row';
+        div.innerHTML = `
+          <div>
+            <b>${idx + 1}. ${escapeHtml(seg.ten_duong)}</b><br>
+            <span class="step-badge ${badgeCls}">${escapeHtml(seg.loai_duong)}</span>
+          </div>
+          <div class="step-dist">${seg.chieu_dai_m} m</div>
+        `;
+        listEl.appendChild(div);
+      });
+      resBox.style.display = 'block';
+
+      layers.route.clearLayers();
+      L.polyline(data.route_wgs, { color: '#ffffff', weight: 9, opacity: 0.88 }).addTo(layers.route);
+      const routeLine = L.polyline(data.route_wgs, { color: '#2563EB', weight: 5, opacity: 0.96 }).addTo(layers.route);
+
+      L.circleMarker(data.start.wgs, {
+        radius: 8, color: '#fff', weight: 2.5, fillColor: '#16A34A', fillOpacity: 1
+      }).bindTooltip(`<b>Xuất phát:</b> ${escapeHtml(data.start.name)}`, { permanent: true, direction: 'auto', offset: [8, 0] }).addTo(layers.route);
+
+      L.circleMarker(data.end.wgs, {
+        radius: 8, color: '#fff', weight: 2.5, fillColor: '#DC2626', fillOpacity: 1
+      }).bindTooltip(`<b>Đích đến:</b> ${escapeHtml(data.end.name)}`, { permanent: true, direction: 'auto', offset: [0, -6] }).addTo(layers.route);
+
+      const isMobile = window.innerWidth <= 720;
+      map.fitBounds(routeLine.getBounds(), isMobile
+        ? { padding: [28, 28] }
+        : { paddingTopLeft: [110, 75], paddingBottomRight: [255, 85] });
+    }
+
+    function filterBuildings(cat, el) {
+      currentCategory = cat;
+      document.querySelectorAll('#categoryFilters .f-pill').forEach(p => p.classList.remove('active'));
+      if (el) el.classList.add('active');
+      document.getElementById('bldgDetailBox').style.display = 'none';
+      renderBuildingList();
+    }
+
+    function renderBuildingList() {
+      const container = document.getElementById('buildingList');
+      container.innerHTML = '';
+      const filtered = campusData.buildings.filter(b => {
+        if (currentCategory === 'ALL') return b.is_named;
+        return b.chuc_nang && b.chuc_nang.includes(currentCategory);
+      });
+      filtered.forEach(b => {
+        const div = document.createElement('div');
+        div.className = 'bldg-card-item';
+        div.tabIndex = 0;
+        div.setAttribute('role', 'button');
+        div.onclick = () => inspectBuilding(b.ma_toanha, false);
+        div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspectBuilding(b.ma_toanha, false); } };
+        const metaParts = [b.chuc_nang, b.so_tang ? `${b.so_tang} tầng` : null, b.dien_tich_m2 ? `${b.dien_tich_m2} m²` : null]
+          .filter(Boolean).map(escapeHtml);
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              ${renderCatBadgeHtml(getCategoryIconKey(b.chuc_nang, b.ten_toanha), 22)}
+              <b style="font-size:13px; color:var(--color-secondary);">${escapeHtml(b.ten_toanha)}</b>
+            </div>
+            <span class="bldg-code-pill">${escapeHtml(b.ma_toanha)}</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--color-text-muted); margin-top:4px;">
+            ${metaParts.join(' • ')}
+            ${b.room_count > 0 ? `• <b style="color:var(--color-primary);">${b.room_count} phòng</b>` : ''}
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function inspectBuilding(maToaNha, switchToTab = true) {
+      if (switchToTab) switchTab('buildings');
+      const res = await fetch(`/api/building/${encodeURIComponent(maToaNha)}`);
+      if (!res.ok) return;
+      const b = await res.json();
+
+      const poly = buildingPolygons[maToaNha];
+      if (poly) {
+        const isMobile = window.innerWidth <= 720;
+        map.fitBounds(poly.getBounds(), isMobile
+          ? { padding: [32, 32], maxZoom: 18 }
+          : { paddingTopLeft: [70, 70], paddingBottomRight: [240, 70], maxZoom: 18 });
+      }
+
+      const box = document.getElementById('bldgDetailBox');
+      let roomsHtml = '<div style="font-size:12px; color:var(--color-text-muted); margin-top:6px;">Chưa cập nhật danh sách phòng chi tiết cho công trình này.</div>';
+      if (b.rooms && b.rooms.length > 0) {
+        roomsHtml = `
+          <table class="room-table">
+            <thead><tr><th>Mã</th><th>Tầng</th><th>Tên phòng</th><th>Loại</th><th>Chỗ</th></tr></thead>
+            <tbody>
+              ${b.rooms.map(r => `<tr>
+                <td style="font-family:var(--font-mono); font-weight:600;">${escapeHtml(r.ma_phong)}</td>
+                <td>T${r.so_tang}</td>
+                <td>${escapeHtml(r.ten_phong)}</td>
+                <td>${escapeHtml(r.loai_phong)}</td>
+                <td style="font-family:var(--font-mono);">${r.suc_chua}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+
+      const photosHtml = (b.photos && b.photos.length > 0)
+        ? `<div style="display:grid; grid-template-columns:${b.photos.length > 1 ? '1fr 1fr' : '1fr'}; gap:6px; margin-top:10px;">
+            ${b.photos.map((src, i) => `<a href="${escapeHtml(src)}" target="_blank" rel="noopener" title="Xem ảnh lớn"><img src="${escapeHtml(src)}" alt="Ảnh thực tế ${escapeHtml(b.ten_toanha)} (${i + 1})" style="width:100%; height:145px; object-fit:cover; border-radius:8px; border:1px solid var(--color-border); display:block;" /></a>`).join('')}
+          </div>`
+        : '';
+      const detailMeta = [b.chuc_nang, b.so_tang ? `${b.so_tang} tầng` : null, b.dien_tich_m2 ? `${b.dien_tich_m2} m²` : null]
+        .filter(Boolean).map(escapeHtml).join(' • ');
+
+      let linkedParkingHtml = '';
+      if (b.ma_toanha === 'SAN_VAN_DONG' && campusData) {
+        const p3 = campusData.pois.find(p => p.ma_poi === 'NHA_XE_3');
+        if (p3) {
+          const p3Img = (p3.photos && p3.photos.length > 0)
+            ? `<a href="${escapeHtml(p3.photos[0])}" target="_blank" rel="noopener" title="Xem ảnh lớn"><img src="${escapeHtml(p3.photos[0])}" alt="${escapeHtml(p3.ten_poi)}" style="width:100%; height:135px; object-fit:cover; border-radius:8px; border:1px solid #BFDBFE; margin-top:8px; display:block;" /></a>`
+            : '';
+          linkedParkingHtml = `
+            <div style="margin-top:12px; padding:10px; border-radius:10px; background:#EFF6FF; border:1px solid #BFDBFE;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div style="font-size:13px; font-weight:700; color:#1E40AF;">2. ${escapeHtml(p3.ten_poi)}</div>
+                <span class="bldg-code-pill" style="background:#DBEAFE; color:#1D4ED8;">Bên dưới sân</span>
+              </div>
+              <div style="font-size:11.5px; color:#1E3A8A; margin-top:3px;">Khu vực giữ xe nằm ở tầng hầm phía dưới Sân vận động NTU.</div>
+              ${p3Img}
+              <div style="display:flex; gap:8px; margin-top:8px;">
+                <button class="btn-outline" style="flex:1; background:#ECFDF5; border-color:#10B981; color:#047857;" onclick="setEndpoint('start','${escapeHtml(p3.ma_poi)}')">Xuất phát từ Nhà xe</button>
+                <button class="btn-outline" style="flex:1; background:#FFFFFF; border-color:#3B82F6; color:#1D4ED8;" onclick="setEndpoint('end','${escapeHtml(p3.ma_poi)}')">Đi tới Nhà xe</button>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      const sectionTitle = linkedParkingHtml
+        ? `<div style="font-size:11px; font-weight:700; color:var(--color-primary); text-transform:uppercase; margin-bottom:2px;">1. Khu vực Sân vận động</div>`
+        : '';
+
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
+          <div>
+            ${sectionTitle}
+            <div style="font-size:15px; font-weight:700; color:var(--color-secondary);">${escapeHtml(b.ten_toanha)}</div>
+            <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">
+              <span class="bldg-code-pill" style="margin-right:4px;">${escapeHtml(b.ma_toanha)}</span>
+              ${detailMeta}
+            </div>
+          </div>
+          <button class="btn-outline" aria-label="Đóng chi tiết tòa nhà" onclick="document.getElementById('bldgDetailBox').style.display='none'">✕</button>
+        </div>
+        ${photosHtml}
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button class="btn-outline" style="flex:1; background:#ECFDF5; border-color:#10B981; color:#047857;" onclick="setEndpoint('start','${escapeHtml(b.ma_toanha)}')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg>
+            Xuất phát từ đây
+          </button>
+          <button class="btn-outline" style="flex:1; background:#EFF6FF; border-color:#3B82F6; color:#1D4ED8;" onclick="setEndpoint('end','${escapeHtml(b.ma_toanha)}')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+            Đi tới đây
+          </button>
+        </div>
+        ${linkedParkingHtml}
+        <div style="margin-top:12px; font-size:12px; font-weight:700; color:var(--color-secondary);">Danh mục Tầng &amp; Phòng học (${b.rooms.length}):</div>
+        ${roomsHtml}
+      `;
+      box.style.display = 'block';
+      document.getElementById('tab-buildings').scrollTop = 0;
+    }
+
+    // Global Search + Keyboard Shortcuts ('/' or Ctrl+K to focus, Esc to close)
+    const searchInput = document.getElementById('globalSearch');
+    const searchDropdown = document.getElementById('searchDropdown');
+    let searchTimer = null;
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') ||
+          ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        searchInput.focus();
+      } else if (e.key === 'Escape') {
+        searchDropdown.style.display = 'none';
+      }
+    });
+
+    const svgArrow = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+    const svgBldg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"></rect><path d="M9 22v-4h6v4"></path></svg>`;
+    const svgPin = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>`;
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const q = searchInput.value.trim();
+      if (!q) { searchDropdown.style.display = 'none'; return; }
+      searchTimer = setTimeout(async () => {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        let html = '';
+        if (data.rooms.length > 0) {
+          html += `<div class="search-group-hdr">Phòng học / Phòng chức năng (${data.rooms.length})</div>`;
+          data.rooms.forEach(r => {
+            html += `<div class="search-item" role="option" tabindex="0" onclick="selectSearchBuilding('${escapeHtml(r.ma_toanha)}')">
+              <div><b style="font-family:var(--font-mono);">${escapeHtml(r.ma_phong)}</b> — ${escapeHtml(r.ten_phong)}<small>${escapeHtml(r.ten_toanha)} • Tầng ${r.so_tang} (${r.suc_chua} chỗ)</small></div>
+              <span class="search-item-icon">${svgArrow}</span>
+            </div>`;
+          });
+        }
+        if (data.buildings.length > 0) {
+          html += `<div class="search-group-hdr">Tòa nhà (${data.buildings.length})</div>`;
+          data.buildings.forEach(b => {
+            html += `<div class="search-item" role="option" tabindex="0" onclick="selectSearchBuilding('${escapeHtml(b.ma_toanha)}')">
+              <div><b>${escapeHtml(b.ten_toanha)}</b><small>${escapeHtml(b.ma_toanha)} • ${escapeHtml(b.chuc_nang)} • ${b.so_tang} tầng</small></div>
+              <span class="search-item-icon">${svgBldg}</span>
+            </div>`;
+          });
+        }
+        if (data.pois.length > 0) {
+          html += `<div class="search-group-hdr">Cổng &amp; Tiện ích (${data.pois.length})</div>`;
+          data.pois.forEach(p => {
+            html += `<div class="search-item" role="option" tabindex="0" onclick="zoomToPoi(${p.wgs[0]}, ${p.wgs[1]}, '${escapeHtml(p.ma_poi)}')">
+              <div><b>${escapeHtml(p.ten_poi)}</b><small>${escapeHtml(p.loai_poi)}</small></div>
+              <span class="search-item-icon">${svgPin}</span>
+            </div>`;
+          });
+        }
+        if (!html) {
+          html = `<div class="search-item" style="color:var(--color-text-muted);">Không tìm thấy kết quả phù hợp cho "${escapeHtml(q)}"</div>`;
+        }
+        searchDropdown.innerHTML = html;
+        searchDropdown.style.display = 'block';
+      }, 180);
+    });
+
+    function selectSearchBuilding(maToaNha) {
+      searchDropdown.style.display = 'none';
+      inspectBuilding(maToaNha, true);
+    }
+
+    function zoomToPoi(lat, lon, maPoi) {
+      searchDropdown.style.display = 'none';
+      map.setView([lat, lon], 18);
+      setEndpoint('start', maPoi);
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrap')) {
+        searchDropdown.style.display = 'none';
+      }
+    });
+
+    function ensureEndpointOption(selId, val, labelText = null) {
+      const sel = document.getElementById(selId);
+      let opt = Array.from(sel.options).find(o => o.value === val);
+      if (!opt) {
+        let resolvedLabel = labelText;
+        if (!resolvedLabel && campusData) {
+          const p = campusData.pois.find(x => x.ma_poi === val);
+          const b = campusData.buildings.find(x => x.ma_toanha === val);
+          resolvedLabel = (p && p.ten_poi) || (b && b.ten_toanha);
+        }
+        opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = resolvedLabel || (val.startsWith('COORD:') ? `Tọa độ (${val.slice(6)})` : val);
+        sel.insertBefore(opt, sel.firstChild);
+      } else if (labelText) {
+        opt.textContent = labelText;
+      }
+      sel.value = val;
+    }
+
+    let gpsWatchId = null;
+    let lastGpsLatLng = null;
+    function stopGpsWatch() {
+      if (gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
+      lastGpsLatLng = null;
+      layers.gps.clearLayers();
+      const btn = document.getElementById('gpsBtn');
+      if (btn) {
+        btn.style.background = '';
+        btn.style.borderColor = '';
+        btn.style.color = '';
+        btn.lastChild.textContent = ' Vị trí GPS của tôi';
+      }
+    }
+
+    function useMyLocation() {
+      const errBox = document.getElementById('routeError');
+      errBox.style.display = 'none';
+      if (gpsWatchId !== null) {
+        stopGpsWatch();
+        return;
+      }
+      if (!navigator.geolocation) {
+        errBox.textContent = 'Trình duyệt không hỗ trợ định vị GPS.';
+        errBox.style.display = 'block';
+        return;
+      }
+      const btn = document.getElementById('gpsBtn');
+      btn.style.background = '#EFF6FF';
+      btn.style.borderColor = '#3B82F6';
+      btn.style.color = '#1D4ED8';
+      btn.lastChild.textContent = ' Đang theo dõi GPS (Dừng)';
+
+      gpsWatchId = navigator.geolocation.watchPosition(pos => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const acc = Math.min(pos.coords.accuracy || 20, 80);
+        const distToNtu = map.distance([lat, lon], [12.2680, 109.2015]);
+        if (distToNtu > 600) {
+          const distLabel = distToNtu >= 1000 ? `${(distToNtu / 1000).toFixed(1)} km` : `${Math.round(distToNtu)} m`;
+          errBox.textContent = `Bạn đang cách trường ~${distLabel}. Hệ thống gợi ý xuất phát từ Cổng chính.`;
+          errBox.style.display = 'block';
+          ensureEndpointOption('startSelect', 'CONG_CHINH_NTU');
+          stopGpsWatch();
+          return;
+        }
+        errBox.style.display = 'none';
+        layers.gps.clearLayers();
+        L.circle([lat, lon], { radius: acc, color: '#3B82F6', weight: 1, fillColor: '#3B82F6', fillOpacity: 0.14 }).addTo(layers.gps);
+        L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2.5, fillColor: '#2563EB', fillOpacity: 1 })
+          .bindTooltip('Vị trí GPS của bạn').addTo(layers.gps);
+
+        const movedM = lastGpsLatLng ? map.distance(lastGpsLatLng, [lat, lon]) : 999;
+        if (movedM >= 5) {
+          lastGpsLatLng = [lat, lon];
+          const coordVal = `COORD:${lat.toFixed(6)},${lon.toFixed(6)}`;
+          ensureEndpointOption('startSelect', coordVal, 'Vị trí hiện tại (GPS)');
+          runRouting();
+        }
+      }, () => {
+        errBox.textContent = 'Không lấy được vị trí GPS (vui lòng cấp quyền vị trí hoặc chọn điểm trên bản đồ).';
+        errBox.style.display = 'block';
+        stopGpsWatch();
+      }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
+    }
+
+    let mapPickMode = false;
+    function toggleMapPick() {
+      mapPickMode = !mapPickMode;
+      const btn = document.getElementById('mapPickBtn');
+      btn.style.background = mapPickMode ? '#ECFDF5' : '';
+      btn.style.borderColor = mapPickMode ? '#10B981' : '';
+      btn.style.color = mapPickMode ? '#047857' : '';
+      map.getContainer().style.cursor = mapPickMode ? 'crosshair' : '';
+    }
+
+    map.on('click', (e) => {
+      if (!mapPickMode) return;
+      const coordVal = `COORD:${e.latlng.lat.toFixed(6)},${e.latlng.lng.toFixed(6)}`;
+      ensureEndpointOption('endSelect', coordVal, `Điểm đích (${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)})`);
+      toggleMapPick();
+      switchTab('routing');
+      runRouting();
+    });
+
+    function copyRouteLink() {
+      const btn = document.getElementById('copyLinkBtn');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+          btn.textContent = 'Đã chép!';
+          setTimeout(() => { btn.textContent = 'Sao chép link'; }, 1500);
+        });
+      }
+    }
+
+    if (window.innerWidth <= 720) {
+      document.getElementById('mapControlsPanel').classList.add('collapsed');
+    }
+
+    loadCampusData();
+  </script>
+</body>
+</html>

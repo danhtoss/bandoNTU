@@ -1,0 +1,3 @@
+# Thu vien bat buoc de chay WebGIS (local & Vercel Serverless)
+Flask>=3.0.0
+networkx>=3.0
