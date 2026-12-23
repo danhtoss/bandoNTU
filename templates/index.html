@@ -234,10 +234,16 @@
       display: flex; flex-direction: column; align-items: center;
       justify-content: space-between; height: 74px; padding: 4px 0; flex-shrink: 0;
     }
+    .route-rail.three-points { height: 132px; }
     .rail-dot-start {
       width: 11px; height: 11px; border-radius: 50%;
       background: #16A34A; border: 2px solid #fff;
       box-shadow: 0 0 0 1.5px #16A34A;
+    }
+    .rail-dot-via {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #D97706; border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px #D97706;
     }
     .rail-line {
       width: 2px; flex: 1; margin: 4px 0;
@@ -348,7 +354,7 @@
     }
 
     .metrics-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 11px 0;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 11px 0;
     }
     .metric-box {
       background: var(--color-bg);
@@ -599,17 +605,26 @@
           <button type="button" class="f-pill" data-cat-icon="DORM" onclick="filterRouteEndpoints('DORM', this)">Ký túc xá</button>
           <button type="button" class="f-pill" data-cat-icon="CANTEEN" onclick="filterRouteEndpoints('UTIL', this)">Căn tin &amp; Thể thao</button>
         </div>
-        <span class="section-label">Chọn hành trình đi bộ</span>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:7px;">
+          <span class="section-label" style="margin-bottom:0;">Chọn hành trình đi bộ</span>
+          <button type="button" id="toggleViaBtn" class="btn-outline" style="padding:3px 9px; font-size:11.5px; height:auto;" onclick="toggleViaStop()">+ Thêm điểm dừng</button>
+        </div>
         <div class="route-box">
-          <div class="route-rail" aria-hidden="true">
+          <div class="route-rail" id="routeRail" aria-hidden="true">
             <span class="rail-dot-start"></span>
             <span class="rail-line"></span>
+            <span class="rail-dot-via" id="railDotVia" style="display:none;"></span>
+            <span class="rail-line" id="railLineVia" style="display:none;"></span>
             <span class="rail-dot-end"></span>
           </div>
           <div class="route-inputs">
             <div class="select-group">
               <label for="startSelect">Điểm xuất phát (A)</label>
               <select id="startSelect"></select>
+            </div>
+            <div class="select-group" id="viaGroup" style="display:none;">
+              <label for="viaSelect">Điểm dừng giữa (C)</label>
+              <select id="viaSelect"></select>
             </div>
             <div class="select-group">
               <label for="endSelect">Điểm đích đến (B)</label>
@@ -656,10 +671,6 @@
             <div class="metric-box">
               <div class="metric-val" id="resTime">--</div>
               <div class="metric-lbl">Đi bộ (phút)</div>
-            </div>
-            <div class="metric-box">
-              <div class="metric-val" id="resStairs">--</div>
-              <div class="metric-lbl">Đoạn bậc thang</div>
             </div>
           </div>
           <div class="steps-hdr">
@@ -774,7 +785,7 @@
       maxZoom: 20, attribution: '© Esri World Street Map'
     });
     basemaps.satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 20, attribution: '© Esri World Imagery'
+      maxZoom: 20, maxNativeZoom: 18, attribution: '© Esri World Imagery'
     });
 
     currentBasemap = basemaps.osm.addTo(map);
@@ -866,7 +877,12 @@
       const params = new URLSearchParams(window.location.search);
       const qParam = params.get('q');
       const fromParam = params.get('from');
+      const viaParam = params.get('via');
       const toParam = params.get('to');
+      if (viaParam) {
+        toggleViaStop(true);
+        ensureEndpointOption('viaSelect', viaParam);
+      }
       if (fromParam && toParam) {
         ensureEndpointOption('startSelect', fromParam);
         ensureEndpointOption('endSelect', toParam);
@@ -997,10 +1013,13 @@
 
     function populateSelectors(filterCat = 'ALL') {
       const startSel = document.getElementById('startSelect');
+      const viaSel = document.getElementById('viaSelect');
       const endSel = document.getElementById('endSelect');
       const prevStart = startSel.value;
+      const prevVia = viaSel.value;
       const prevEnd = endSel.value;
       startSel.innerHTML = '';
+      viaSel.innerHTML = '';
       endSel.innerHTML = '';
 
       const addOptGroup = (sel, label, items, idKey, nameKey) => {
@@ -1066,7 +1085,19 @@
       };
 
       fillSelect(startSel, prevStart);
+      fillSelect(viaSel, prevVia);
       fillSelect(endSel, prevEnd);
+    }
+
+    let viaEnabled = false;
+    function toggleViaStop(forceState) {
+      viaEnabled = (typeof forceState === 'boolean') ? forceState : !viaEnabled;
+      document.getElementById('viaGroup').style.display = viaEnabled ? 'block' : 'none';
+      document.getElementById('railDotVia').style.display = viaEnabled ? 'block' : 'none';
+      document.getElementById('railLineVia').style.display = viaEnabled ? 'block' : 'none';
+      document.getElementById('routeRail').classList.toggle('three-points', viaEnabled);
+      document.getElementById('toggleViaBtn').textContent = viaEnabled ? '− Bỏ điểm dừng' : '+ Thêm điểm dừng';
+      if (typeof forceState !== 'boolean' && !viaEnabled) runRouting();
     }
 
     function switchTab(tabName) {
@@ -1109,64 +1140,126 @@
 
     async function runRouting() {
       const startId = document.getElementById('startSelect').value;
+      const viaId = document.getElementById('viaSelect').value;
       const endId = document.getElementById('endSelect').value;
       const errBox = document.getElementById('routeError');
       const resBox = document.getElementById('routeResult');
       errBox.style.display = 'none';
 
-      const resp = await fetch(`/api/route?start=${encodeURIComponent(startId)}&end=${encodeURIComponent(endId)}`);
-      const data = await resp.json();
-      if (!resp.ok) {
+      const showRouteError = (msg) => {
         resBox.style.display = 'none';
-        errBox.textContent = data.error || 'Lỗi tìm đường';
+        errBox.textContent = msg;
         errBox.style.display = 'block';
         layers.route.clearLayers();
-        return;
-      }
+      };
+
+      const renderSegments = (container, segments, startIdx = 1) => {
+        segments.forEach((seg, idx) => {
+          const badgeCls = seg.loai_duong.includes('Bậc thang') ? 'badge-stair' :
+                           (seg.loai_duong.includes('đi bộ') || seg.loai_duong.includes('Lối vào') ? 'badge-walk' : 'badge-road');
+          const div = document.createElement('div');
+          div.className = 'step-row';
+          div.innerHTML = `
+            <div>
+              <b>${startIdx + idx}. ${escapeHtml(seg.ten_duong)}</b><br>
+              <span class="step-badge ${badgeCls}">${escapeHtml(seg.loai_duong)}</span>
+            </div>
+            <div class="step-dist">${seg.chieu_dai_m} m</div>
+          `;
+          container.appendChild(div);
+        });
+      };
 
       const url = new URL(window.location.href);
       url.searchParams.set('from', startId);
       url.searchParams.set('to', endId);
       url.searchParams.delete('mode');
-      history.replaceState(null, '', url);
-
-      document.getElementById('resTitle').innerText = 'Lộ trình ngắn nhất (Dijkstra)';
-      document.getElementById('resEndpoints').innerText = `${data.start.name} ➔ ${data.end.name}`;
-
-      document.getElementById('resDist').innerText = `${data.total_distance_m} m`;
-      document.getElementById('resTime').innerText = `~${data.estimated_minutes}`;
-      document.getElementById('resStairs').innerText = data.steps_segments;
-      document.getElementById('resNodes').innerText = data.nodes_visited;
 
       const listEl = document.getElementById('stepsList');
       listEl.innerHTML = '';
-      data.instructions.forEach((seg, idx) => {
-        const badgeCls = seg.loai_duong.includes('Bậc thang') ? 'badge-stair' :
-                         (seg.loai_duong.includes('đi bộ') || seg.loai_duong.includes('Lối vào') ? 'badge-walk' : 'badge-road');
-        const div = document.createElement('div');
-        div.className = 'step-row';
-        div.innerHTML = `
-          <div>
-            <b>${idx + 1}. ${escapeHtml(seg.ten_duong)}</b><br>
-            <span class="step-badge ${badgeCls}">${escapeHtml(seg.loai_duong)}</span>
-          </div>
-          <div class="step-dist">${seg.chieu_dai_m} m</div>
-        `;
-        listEl.appendChild(div);
-      });
-      resBox.style.display = 'block';
-
       layers.route.clearLayers();
-      L.polyline(data.route_wgs, { color: '#ffffff', weight: 9, opacity: 0.88 }).addTo(layers.route);
-      const routeLine = L.polyline(data.route_wgs, { color: '#2563EB', weight: 5, opacity: 0.96 }).addTo(layers.route);
+      let routeLine;
 
-      L.circleMarker(data.start.wgs, {
-        radius: 8, color: '#fff', weight: 2.5, fillColor: '#16A34A', fillOpacity: 1
-      }).bindTooltip(`<b>Xuất phát:</b> ${escapeHtml(data.start.name)}`, { permanent: true, direction: 'auto', offset: [8, 0] }).addTo(layers.route);
+      if (viaEnabled) {
+        if (!viaId || viaId === startId || viaId === endId) {
+          showRouteError('Điểm dừng giữa (C) phải khác điểm xuất phát (A) và điểm đích (B).');
+          return;
+        }
+        const [r1, r2] = await Promise.all([
+          fetch(`/api/route?start=${encodeURIComponent(startId)}&end=${encodeURIComponent(viaId)}`),
+          fetch(`/api/route?start=${encodeURIComponent(viaId)}&end=${encodeURIComponent(endId)}`)
+        ]);
+        const [leg1, leg2] = await Promise.all([r1.json(), r2.json()]);
+        if (!r1.ok || !r2.ok) {
+          showRouteError((!r1.ok ? leg1.error : leg2.error) || 'Lỗi tìm đường 3 điểm');
+          return;
+        }
+        url.searchParams.set('via', viaId);
+        history.replaceState(null, '', url);
 
-      L.circleMarker(data.end.wgs, {
-        radius: 8, color: '#fff', weight: 2.5, fillColor: '#DC2626', fillOpacity: 1
-      }).bindTooltip(`<b>Đích đến:</b> ${escapeHtml(data.end.name)}`, { permanent: true, direction: 'auto', offset: [0, -6] }).addTo(layers.route);
+        const totalDist = +(leg1.total_distance_m + leg2.total_distance_m).toFixed(1);
+        const totalMin = Math.round((leg1.estimated_minutes + leg2.estimated_minutes) * 10) / 10;
+        document.getElementById('resTitle').innerText = 'Lộ trình 3 điểm (Dijkstra)';
+        document.getElementById('resEndpoints').innerText = `${leg1.start.name} ➔ ${leg1.end.name} ➔ ${leg2.end.name}`;
+        document.getElementById('resDist').innerText = `${totalDist} m`;
+        document.getElementById('resTime').innerText = `~${totalMin}`;
+        document.getElementById('resNodes').innerText = leg1.nodes_visited + leg2.nodes_visited;
+
+        const addLegHeader = (txt) => {
+          const hdr = document.createElement('div');
+          hdr.style.cssText = 'font-size:11px;font-weight:700;color:#0F766E;padding:6px 2px 3px;border-bottom:1px dashed #CBD5E1;margin-bottom:4px;';
+          hdr.textContent = txt;
+          listEl.appendChild(hdr);
+        };
+        addLegHeader(`Chặng 1: ${leg1.start.name} ➔ ${leg1.end.name} (${leg1.total_distance_m} m)`);
+        renderSegments(listEl, leg1.instructions, 1);
+        addLegHeader(`Chặng 2: ${leg2.start.name} ➔ ${leg2.end.name} (${leg2.total_distance_m} m)`);
+        renderSegments(listEl, leg2.instructions, leg1.instructions.length + 1);
+        resBox.style.display = 'block';
+
+        const mergedWgs = leg1.route_wgs.concat(leg2.route_wgs.slice(1));
+        L.polyline(mergedWgs, { color: '#ffffff', weight: 9, opacity: 0.88 }).addTo(layers.route);
+        routeLine = L.polyline(mergedWgs, { color: '#2563EB', weight: 5, opacity: 0.96 }).addTo(layers.route);
+
+        L.circleMarker(leg1.start.wgs, {
+          radius: 8, color: '#fff', weight: 2.5, fillColor: '#16A34A', fillOpacity: 1
+        }).bindTooltip(`<b>Xuất phát:</b> ${escapeHtml(leg1.start.name)}`, { permanent: true, direction: 'auto', offset: [8, 0] }).addTo(layers.route);
+        L.circleMarker(leg1.end.wgs, {
+          radius: 8, color: '#fff', weight: 2.5, fillColor: '#D97706', fillOpacity: 1
+        }).bindTooltip(`<b>Điểm dừng:</b> ${escapeHtml(leg1.end.name)}`, { permanent: true, direction: 'auto', offset: [0, -6] }).addTo(layers.route);
+        L.circleMarker(leg2.end.wgs, {
+          radius: 8, color: '#fff', weight: 2.5, fillColor: '#DC2626', fillOpacity: 1
+        }).bindTooltip(`<b>Đích đến:</b> ${escapeHtml(leg2.end.name)}`, { permanent: true, direction: 'auto', offset: [0, -6] }).addTo(layers.route);
+      } else {
+        const resp = await fetch(`/api/route?start=${encodeURIComponent(startId)}&end=${encodeURIComponent(endId)}`);
+        const data = await resp.json();
+        if (!resp.ok) {
+          showRouteError(data.error || 'Lỗi tìm đường');
+          return;
+        }
+        url.searchParams.delete('via');
+        history.replaceState(null, '', url);
+
+        document.getElementById('resTitle').innerText = 'Lộ trình ngắn nhất (Dijkstra)';
+        document.getElementById('resEndpoints').innerText = `${data.start.name} ➔ ${data.end.name}`;
+        document.getElementById('resDist').innerText = `${data.total_distance_m} m`;
+        document.getElementById('resTime').innerText = `~${data.estimated_minutes}`;
+        document.getElementById('resNodes').innerText = data.nodes_visited;
+
+        renderSegments(listEl, data.instructions, 1);
+        resBox.style.display = 'block';
+
+        L.polyline(data.route_wgs, { color: '#ffffff', weight: 9, opacity: 0.88 }).addTo(layers.route);
+        routeLine = L.polyline(data.route_wgs, { color: '#2563EB', weight: 5, opacity: 0.96 }).addTo(layers.route);
+
+        L.circleMarker(data.start.wgs, {
+          radius: 8, color: '#fff', weight: 2.5, fillColor: '#16A34A', fillOpacity: 1
+        }).bindTooltip(`<b>Xuất phát:</b> ${escapeHtml(data.start.name)}`, { permanent: true, direction: 'auto', offset: [8, 0] }).addTo(layers.route);
+
+        L.circleMarker(data.end.wgs, {
+          radius: 8, color: '#fff', weight: 2.5, fillColor: '#DC2626', fillOpacity: 1
+        }).bindTooltip(`<b>Đích đến:</b> ${escapeHtml(data.end.name)}`, { permanent: true, direction: 'auto', offset: [0, -6] }).addTo(layers.route);
+      }
 
       const isMobile = window.innerWidth <= 720;
       map.fitBounds(routeLine.getBounds(), isMobile
@@ -1379,11 +1472,13 @@
 
     function selectSearchBuilding(maToaNha) {
       searchDropdown.style.display = 'none';
+      searchInput.value = '';
       inspectBuilding(maToaNha, true);
     }
 
     function zoomToPoi(lat, lon, maPoi) {
       searchDropdown.style.display = 'none';
+      searchInput.value = '';
       map.setView([lat, lon], 18);
       setEndpoint('start', maPoi);
     }
@@ -1512,9 +1607,12 @@
       }
     }
 
-    if (window.innerWidth <= 720) {
-      document.getElementById('mapControlsPanel').classList.add('collapsed');
+    const mobileMq = window.matchMedia('(max-width: 720px)');
+    function syncMobileControlsPanel(e) {
+      document.getElementById('mapControlsPanel').classList.toggle('collapsed', e.matches);
     }
+    syncMobileControlsPanel(mobileMq);
+    mobileMq.addEventListener('change', syncMobileControlsPanel);
 
     loadCampusData();
   </script>
